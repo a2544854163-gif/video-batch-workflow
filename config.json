@@ -31,7 +31,9 @@
   "groupByHookFolder": true,
   "naming": {
     "productName": "KlondikeTruck",
-    "creatorInitials": "SKP",
+    "defaultCreatorInitials": "SKP",
+    "promptCreatorInitials": true,
+    "promptFridayConfirm": true,
     "autoPrefixAI": true,
     "appendGameplayToScript": true,
     "scriptGameplayConnector": "接",

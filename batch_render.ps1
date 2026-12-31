@@ -1,5 +1,8 @@
 ﻿param(
-    [string]$ConfigPath = ""
+    [string]$ConfigPath = "",
+    [string]$CreatorInitials = "",
+    [string]$FridayCode = "",
+    [switch]$NoPrompt
 )
 
 $ErrorActionPreference = "Stop"
@@ -146,17 +149,98 @@ function Get-MediaDuration {
     }
 }
 
-function Get-SubmissionFridayCode {
-    param([string]$Override)
-    if (-not [string]::IsNullOrWhiteSpace($Override)) {
-        return $Override.Trim()
-    }
-    # Current Monday-Sunday week's Friday in yyMMdd format (e.g. 261204, 261225, 270101)
-    $today = (Get-Date).Date
+function Get-WeekFridayInfo {
+    $now = Get-Date
+    $today = $now.Date
     $dow = [int]$today.DayOfWeek
+    $cnWeekdays = @("星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六")
+    $todayCn = $cnWeekdays[$dow]
     $isoDow = if ($dow -eq 0) { 7 } else { $dow }
     $friday = $today.AddDays(5 - $isoDow)
-    return $friday.ToString("yyMMdd", $Inv)
+    return @{
+        todayStr   = $today.ToString("yyyy-MM-dd", $Inv)
+        todayWeek  = $todayCn
+        fridayStr  = $friday.ToString("yyyy-MM-dd", $Inv)
+        fridayCode = $friday.ToString("yyMMdd", $Inv)
+    }
+}
+
+function Normalize-DateCode {
+    param([string]$RawInput)
+    $clean = ($RawInput -replace "[^0-9]", "")
+    if ($clean.Length -eq 8) {
+        return $clean.Substring(2, 6)
+    }
+    return $clean
+}
+
+function Resolve-InteractiveNaming {
+    $naming = $Config.naming
+    $defaultCreator = if ($naming -and -not [string]::IsNullOrWhiteSpace($naming.defaultCreatorInitials)) {
+        $naming.defaultCreatorInitials.Trim().ToUpperInvariant()
+    } elseif ($naming -and -not [string]::IsNullOrWhiteSpace($naming.creatorInitials)) {
+        $naming.creatorInitials.Trim().ToUpperInvariant()
+    } else {
+        ""
+    }
+
+    # 1. Producer initials (询问制作人名字首字母)
+    $finalCreator = ""
+    if (-not [string]::IsNullOrWhiteSpace($CreatorInitials)) {
+        $finalCreator = ($CreatorInitials.Trim() -replace "\s+", "").ToUpperInvariant()
+    } elseif ($NoPrompt -or ($naming -and ($naming.promptCreatorInitials -eq $false))) {
+        $finalCreator = if ($defaultCreator) { $defaultCreator } else { "SKP" }
+    } else {
+        Write-Host ""
+        while ([string]::IsNullOrWhiteSpace($finalCreator)) {
+            $hint = if ($defaultCreator) { "（直接回车默认 $defaultCreator）" } else { "（例如 SKP）" }
+            $inp = Read-Host "请输入制作人名字首字母${hint}"
+            if ([string]::IsNullOrWhiteSpace($inp)) {
+                if ($defaultCreator) { $finalCreator = $defaultCreator }
+            } else {
+                $finalCreator = ($inp.Trim() -replace "[^A-Za-z0-9]", "").ToUpperInvariant()
+            }
+            if ([string]::IsNullOrWhiteSpace($finalCreator)) {
+                Write-Host "  [提示] 制作人首字母不能为空，请重新输入。" -ForegroundColor Yellow
+            }
+        }
+    }
+
+    # 2. Query current date & week's Friday first, then ask user to confirm (日期先查询后询问确定)
+    $wk = Get-WeekFridayInfo
+    $suggestedCode = if ($naming -and -not [string]::IsNullOrWhiteSpace($naming.fridayDateOverride)) {
+        Normalize-DateCode -RawInput $naming.fridayDateOverride
+    } else {
+        $wk.fridayCode
+    }
+
+    $finalFriday = ""
+    if (-not [string]::IsNullOrWhiteSpace($FridayCode)) {
+        $finalFriday = Normalize-DateCode -RawInput $FridayCode
+    } elseif ($NoPrompt -or ($naming -and ($naming.promptFridayConfirm -eq $false))) {
+        $finalFriday = $suggestedCode
+    } else {
+        Write-Host ""
+        Write-Host ("  [日期查询] 当前日期: {0} ({1}) -> 计算当周周五为: {2} (日期码: {3})" -f $wk.todayStr, $wk.todayWeek, $wk.fridayStr, $suggestedCode) -ForegroundColor Cyan
+        while ([string]::IsNullOrWhiteSpace($finalFriday)) {
+            $inpDate = Read-Host "请确认提交当周周五日期码（直接回车确认使用 $suggestedCode，或输入自定义日期如 261204）"
+            if ([string]::IsNullOrWhiteSpace($inpDate) -or ($inpDate.Trim() -match '^(?i)(y|yes|ok)$')) {
+                $finalFriday = $suggestedCode
+            } else {
+                $cand = Normalize-DateCode -RawInput $inpDate
+                if ($cand -match '^\d{6}$') {
+                    $finalFriday = $cand
+                } else {
+                    Write-Host "  [提示] 日期格式请输入 6 位数字（yyMMdd，例如 261204 或 2026-12-04）。" -ForegroundColor Yellow
+                }
+            }
+        }
+    }
+
+    return @{
+        creator = $finalCreator
+        friday  = $finalFriday
+    }
 }
 
 function Build-OutputFileName {
@@ -164,12 +248,13 @@ function Build-OutputFileName {
         [string]$HookBaseName,
         [string]$GameplayName,
         [object]$RatioCfg,
-        [string]$FridayCode
+        [string]$ResolvedFriday,
+        [string]$ResolvedCreator
     )
 
     $naming = $Config.naming
     $product = if ($naming -and -not [string]::IsNullOrWhiteSpace($naming.productName)) { $naming.productName.Trim() } else { "KlondikeTruck" }
-    $creator = if ($naming -and -not [string]::IsNullOrWhiteSpace($naming.creatorInitials)) { $naming.creatorInitials.Trim().ToUpperInvariant() } else { "SKP" }
+    $creator = $ResolvedCreator.Trim().ToUpperInvariant()
 
     $scriptBase = $HookBaseName.Trim()
     if ($naming -and $naming.autoPrefixAI -and ($scriptBase -notmatch '^(?i)AI')) {
@@ -192,7 +277,7 @@ function Build-OutputFileName {
     $outName = $outName.Replace("{hook}", $HookBaseName)
     $outName = $outName.Replace("{gameplay}", $GameplayName)
     $outName = $outName.Replace("{product}", $product)
-    $outName = $outName.Replace("{friday}", $FridayCode)
+    $outName = $outName.Replace("{friday}", $ResolvedFriday)
     $outName = $outName.Replace("{size}", $sizeCode)
     $outName = $outName.Replace("{ratio}", [string]$RatioCfg.name)
     $outName = $outName.Replace("{creator}", $creator)
@@ -546,11 +631,16 @@ Write-Host "  素材库校验通过。" -ForegroundColor DarkGray
 $TotalHooks = $HookGroups.Count
 $TotalGenerated = 0
 $Warnings = @()
-$Stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+$NamingSession = Resolve-InteractiveNaming
+$ResolvedCreator = $NamingSession.creator
+$ResolvedFriday  = $NamingSession.friday
+$FirstHookSample = @($HookGroups.Keys)[0]
+$SampleFileName  = Build-OutputFileName -HookBaseName $FirstHookSample -GameplayName $Config.gameplays[0].name -RatioCfg $Config.ratios[0] -ResolvedFriday $ResolvedFriday -ResolvedCreator $ResolvedCreator
 
-$FridayCode = Get-SubmissionFridayCode -Override ([string]$Config.naming.fridayDateOverride)
+$Stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 Write-Host ""
-Write-Host "[2/2] 开始批量合成 $TotalHooks 组前贴（当周周五日期码: $FridayCode | 制作人: $($Config.naming.creatorInitials.ToUpperInvariant())）..." -ForegroundColor Green
+Write-Host "  [命名确认] 示例成片名: $SampleFileName" -ForegroundColor Green
+Write-Host "[2/2] 开始批量合成 $TotalHooks 组前贴（周五日期码: $ResolvedFriday | 制作人: $ResolvedCreator）..." -ForegroundColor Green
 
 $hookIndex = 0
 foreach ($hookBase in @($HookGroups.Keys)) {
@@ -591,7 +681,7 @@ foreach ($hookBase in @($HookGroups.Keys)) {
             $gpName = $gp.name
             $gpInfo = $AssetsMeta[$rName]["gameplays"][$gpName]
 
-            $outName = Build-OutputFileName -HookBaseName $hookBase -GameplayName $gpName -RatioCfg $ratio -FridayCode $FridayCode
+            $outName = Build-OutputFileName -HookBaseName $hookBase -GameplayName $gpName -RatioCfg $ratio -ResolvedFriday $ResolvedFriday -ResolvedCreator $ResolvedCreator
             $outMp4  = Join-Path $hookOutDir $outName
 
             $res = Render-FullAdVideo -HookPath $hm.path -HookDur $hm.duration -HookHasAudio $hm.hasAudio `
