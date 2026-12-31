@@ -2,6 +2,7 @@
 _cache/
 03_成片输出/*
 !03_成片输出/.gitkeep
+assets_*.zip
 
 # 忽略本地前贴与大体积视频素材（GitHub 单文件限制 100MB，落版与玩法达 100MB~826MB）
 *.mp4
