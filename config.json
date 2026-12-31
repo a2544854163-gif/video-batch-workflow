@@ -29,7 +29,15 @@
     "maxRetries": 2
   },
   "groupByHookFolder": true,
-  "outputNamePattern": "{hook}_{ratio}_{gameplay}.mp4",
+  "naming": {
+    "productName": "KlondikeTruck",
+    "creatorInitials": "SKP",
+    "autoPrefixAI": true,
+    "appendGameplayToScript": true,
+    "scriptGameplayConnector": "接",
+    "fridayDateOverride": ""
+  },
+  "outputNamePattern": "{script}_{product}_{friday}_{size}_{creator}.mp4",
   "hookSources": [
     { "name": "9x16", "folder": "9x16", "required": true },
     { "name": "16x9", "folder": "16x9", "required": false }
@@ -37,6 +45,7 @@
   "ratios": [
     {
       "name": "9x16",
+      "sizeCode": "916",
       "folder": "9x16",
       "width": 1080,
       "height": 1920,
@@ -48,6 +57,7 @@
     },
     {
       "name": "1x1",
+      "sizeCode": "11",
       "folder": "1x1",
       "width": 1080,
       "height": 1080,
@@ -59,6 +69,7 @@
     },
     {
       "name": "4x5",
+      "sizeCode": "45",
       "folder": "4x5",
       "width": 1080,
       "height": 1350,
@@ -70,6 +81,7 @@
     },
     {
       "name": "16x9",
+      "sizeCode": "169",
       "folder": "16x9",
       "width": 1920,
       "height": 1080,

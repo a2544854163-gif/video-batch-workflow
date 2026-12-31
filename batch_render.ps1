@@ -146,6 +146,59 @@ function Get-MediaDuration {
     }
 }
 
+function Get-SubmissionFridayCode {
+    param([string]$Override)
+    if (-not [string]::IsNullOrWhiteSpace($Override)) {
+        return $Override.Trim()
+    }
+    # Current Monday-Sunday week's Friday in yyMMdd format (e.g. 261204, 261225, 270101)
+    $today = (Get-Date).Date
+    $dow = [int]$today.DayOfWeek
+    $isoDow = if ($dow -eq 0) { 7 } else { $dow }
+    $friday = $today.AddDays(5 - $isoDow)
+    return $friday.ToString("yyMMdd", $Inv)
+}
+
+function Build-OutputFileName {
+    param(
+        [string]$HookBaseName,
+        [string]$GameplayName,
+        [object]$RatioCfg,
+        [string]$FridayCode
+    )
+
+    $naming = $Config.naming
+    $product = if ($naming -and -not [string]::IsNullOrWhiteSpace($naming.productName)) { $naming.productName.Trim() } else { "KlondikeTruck" }
+    $creator = if ($naming -and -not [string]::IsNullOrWhiteSpace($naming.creatorInitials)) { $naming.creatorInitials.Trim().ToUpperInvariant() } else { "SKP" }
+
+    $scriptBase = $HookBaseName.Trim()
+    if ($naming -and $naming.autoPrefixAI -and ($scriptBase -notmatch '^(?i)AI')) {
+        $scriptBase = "AI" + $scriptBase
+    }
+
+    $connector = if ($naming -and $null -ne $naming.scriptGameplayConnector) { [string]$naming.scriptGameplayConnector } else { "接" }
+    $scriptFull = $scriptBase
+    if ((-not $naming) -or $naming.appendGameplayToScript) {
+        $suffix = "${connector}${GameplayName}"
+        if (-not $scriptFull.EndsWith($suffix)) {
+            $scriptFull = "${scriptBase}${suffix}"
+        }
+    }
+
+    $sizeCode = if ($RatioCfg.sizeCode) { [string]$RatioCfg.sizeCode } else { ($RatioCfg.name -replace "x", "") }
+
+    $outName = [string]$Config.outputNamePattern
+    $outName = $outName.Replace("{script}", $scriptFull)
+    $outName = $outName.Replace("{hook}", $HookBaseName)
+    $outName = $outName.Replace("{gameplay}", $GameplayName)
+    $outName = $outName.Replace("{product}", $product)
+    $outName = $outName.Replace("{friday}", $FridayCode)
+    $outName = $outName.Replace("{size}", $sizeCode)
+    $outName = $outName.Replace("{ratio}", [string]$RatioCfg.name)
+    $outName = $outName.Replace("{creator}", $creator)
+    return $outName
+}
+
 function Build-AtempoChain {
     param([double]$Speed)
     if ([Math]::Abs($Speed - 1.0) -lt 0.0005) { return "anull" }
@@ -495,8 +548,9 @@ $TotalGenerated = 0
 $Warnings = @()
 $Stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 
+$FridayCode = Get-SubmissionFridayCode -Override ([string]$Config.naming.fridayDateOverride)
 Write-Host ""
-Write-Host "[2/2] 开始批量合成 $TotalHooks 组前贴（每组最多输出 $($Config.ratios.Count * $Config.gameplays.Count) 条成片）..." -ForegroundColor Green
+Write-Host "[2/2] 开始批量合成 $TotalHooks 组前贴（当周周五日期码: $FridayCode | 制作人: $($Config.naming.creatorInitials.ToUpperInvariant())）..." -ForegroundColor Green
 
 $hookIndex = 0
 foreach ($hookBase in @($HookGroups.Keys)) {
@@ -537,10 +591,7 @@ foreach ($hookBase in @($HookGroups.Keys)) {
             $gpName = $gp.name
             $gpInfo = $AssetsMeta[$rName]["gameplays"][$gpName]
 
-            $outName = $Config.outputNamePattern
-            $outName = $outName.Replace("{hook}", $hookBase)
-            $outName = $outName.Replace("{ratio}", $rName)
-            $outName = $outName.Replace("{gameplay}", $gpName)
+            $outName = Build-OutputFileName -HookBaseName $hookBase -GameplayName $gpName -RatioCfg $ratio -FridayCode $FridayCode
             $outMp4  = Join-Path $hookOutDir $outName
 
             $res = Render-FullAdVideo -HookPath $hm.path -HookDur $hm.duration -HookHasAudio $hm.hasAudio `

@@ -59,7 +59,9 @@ video-batch-workflow/
 │   ├── 4x5/                   # 玩法1_高质量车库.mp4 / 玩法2_红砖车库.mp4 / 落版.mov
 │   └── 16x9/                  # 玩法1_高质量车库.mp4 / 玩法2_红砖车库.mp4 / 落版.mov
 ├── 03_成片输出/
-│   └── 前贴A/                 # 自动生成 8 条成片（前贴A_{比例}_{高质量车库|红砖车库}.mp4）
+│   └── 求婚被拒/               # 自动按标准投放命名输出 8 条成片：
+│                              # AI求婚被拒接高质量车库_KlondikeTruck_261204_916_SKP.mp4
+│                              # AI求婚被拒接红砖车库_KlondikeTruck_261204_916_SKP.mp4 ...
 ├── config.json                # 全部参数配置（LOGO 大小边距、时长上限、25-30MB 体积控制等）
 ├── batch_render.ps1           # 核心合成脚本
 └── 一键批量生成.bat            # 双击运行
@@ -79,7 +81,21 @@ video-batch-workflow/
 
 ---
 
-## 四、常用可调参数（`config.json`）
+## 四、标准成片命名规则（自动生成）
+
+输出格式严格遵循：**`AI脚本名称_产品名_提交视频当周的周五_尺寸_制作人名字首字母大写.mp4`**
+
+- 示例：`AI求婚被拒接高质量车库_KlondikeTruck_261204_916_SKP.mp4`、`AI求婚被拒接红砖车库_KlondikeTruck_261204_169_SKP.mp4`
+- 各字段生成逻辑（均可在 `config.json` 的 `naming` 中配置）：
+  1. **`AI脚本名称`**：取前贴文件名（若未以 `AI` 开头会自动补 `AI`），并自动拼接 `接高质量车库` / `接红砖车库` 以区分同比例下的两条不同玩法成片（若不想拼接玩法名，可将 `"appendGameplayToScript"` 设为 `false`）。
+  2. **`产品名`**：默认 `"KlondikeTruck"`（`naming.productName`）。
+  3. **`提交视频当周的周五`**：自动按运行当天所在的自然周（周一至周日）计算**当周周五日期**，格式 `yyMMdd`（如 `261204`、`261225`、`270101`）；如需手动指定固定日期，填写 `naming.fridayDateOverride` 即可。
+  4. **`尺寸`**：`9:16` → `916`，`1:1` → `11`，`4:5` → `45`，`16:9` → `169`。
+  5. **`制作人首字母大写`**：默认 `"SKP"`（`naming.creatorInitials`，自动转大写）。
+
+---
+
+## 五、常用可调参数（`config.json`）
 
 - **`fileSizeControl`**：`minMB` (`25.0`)、`maxMB` (`30.0`)、`targetMB` (`28.0`)。
 - **`durationLimit`**：`triggerAboveSeconds` (`59.8`)、`targetMaxSeconds` (`59.0`)。
