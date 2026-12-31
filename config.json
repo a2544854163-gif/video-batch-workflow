@@ -1,0 +1,96 @@
+{
+  "ffmpegPath": "",
+  "ffprobePath": "",
+  "hooksDir": "01_前贴素材",
+  "assetsDir": "02_固定素材库",
+  "outputDir": "03_成片输出",
+  "cacheDir": "_cache",
+  "logoFile": "02_固定素材库/logo.png",
+  "fps": 30,
+  "useGpuIfAvailable": true,
+  "audioBitrateKbps": 256,
+  "audioSampleRate": 48000,
+  "hookSideBlurSigma": 35,
+  "hookSideBrightness": -0.04,
+  "transitionDuration": 0.30,
+  "endcardBlurSigma": 22,
+  "endcardBlurRampSeconds": 1.0,
+  "endcardMixAudio": true,
+  "durationLimit": {
+    "enabled": true,
+    "triggerAboveSeconds": 59.8,
+    "targetMaxSeconds": 59.0
+  },
+  "fileSizeControl": {
+    "enabled": true,
+    "minMB": 25.0,
+    "maxMB": 30.0,
+    "targetMB": 28.0,
+    "maxRetries": 2
+  },
+  "groupByHookFolder": true,
+  "outputNamePattern": "{hook}_{ratio}_{gameplay}.mp4",
+  "hookSources": [
+    { "name": "9x16", "folder": "9x16", "required": true },
+    { "name": "16x9", "folder": "16x9", "required": false }
+  ],
+  "ratios": [
+    {
+      "name": "9x16",
+      "folder": "9x16",
+      "width": 1080,
+      "height": 1920,
+      "hookSource": "9x16",
+      "mode": "fill",
+      "logoWidth": 302,
+      "logoMarginRight": 33,
+      "logoMarginTop": 34
+    },
+    {
+      "name": "1x1",
+      "folder": "1x1",
+      "width": 1080,
+      "height": 1080,
+      "hookSource": "9x16",
+      "mode": "blur_bg_center_9x16",
+      "logoWidth": 206,
+      "logoMarginRight": 44,
+      "logoMarginTop": 37
+    },
+    {
+      "name": "4x5",
+      "folder": "4x5",
+      "width": 1080,
+      "height": 1350,
+      "hookSource": "9x16",
+      "mode": "blur_bg_center_9x16",
+      "logoWidth": 242,
+      "logoMarginRight": 74,
+      "logoMarginTop": 46
+    },
+    {
+      "name": "16x9",
+      "folder": "16x9",
+      "width": 1920,
+      "height": 1080,
+      "hookSource": "16x9",
+      "mode": "fill",
+      "logoWidth": 286,
+      "logoMarginRight": 51,
+      "logoMarginTop": 49
+    }
+  ],
+  "gameplays": [
+    {
+      "name": "高质量车库",
+      "prefixes": ["玩法1", "玩法A", "高质量车库", "gameplay1", "gameplay_1"],
+      "maxSourceDuration": 0
+    },
+    {
+      "name": "红砖车库",
+      "prefixes": ["玩法2", "玩法B", "红砖车库", "gameplay2", "gameplay_2"],
+      "maxSourceDuration": 48.6
+    }
+  ],
+  "endcardPrefixes": ["落版", "落板", "endcard", "end"]
+}
